@@ -1,0 +1,26 @@
+// @query 1. TRUST-03 Open-Licence Food & Nutrient Inventory | Audit all FoodSource, Nutrient, Gene, Pathway, and Disease nodes
+MATCH (n)
+RETURN labels(n) AS entity_labels, n.license AS license, n.source AS source, count(n) AS nodes
+ORDER BY nodes DESC;
+
+// @query 2. Clinical Drug-Nutrient CYP450 & Efflux Interactions | Trace foods containing bioactives that inhibit or induce CYP3A4, CYP1A2, CYP2C9, VKORC1, MAOA, or ABCB1
+MATCH (f:FoodSource)-[:CONTAINS_NUTRIENT]->(n:Nutrient)-[r:MODULATES_ENZYME {is_drug_nutrient_interaction: true}]->(g:Gene)-[:PARTICIPATES_IN]->(pw:Pathway)
+RETURN f.name AS food_or_botanical, n.name AS bioactive_compound, g.symbol AS metabolic_target, r.mechanism AS clinical_mechanism, pw.name AS pathway
+ORDER BY bioactive_compound ASC, metabolic_target ASC;
+
+// @query 3. Micronutrient Deficiency -> Cofactor Enzyme -> Reactome Pathway -> MONDO Disease | Connect essential vitamins and trace minerals through enzymatic cofactors to clinical deficiency syndromes
+MATCH (f:FoodSource)-[:CONTAINS_NUTRIENT]->(n:Nutrient)-[:DEFICIENCY_ASSOCIATED_WITH]->(d:Disease)
+OPTIONAL MATCH (n)-[:MODULATES_ENZYME]->(g:Gene)-[:PARTICIPATES_IN]->(pw:Pathway)
+RETURN n.name AS micronutrient, f.name AS primary_food_source, d.mondo_id AS mondo_id, d.name AS deficiency_syndrome, collect(DISTINCT g.symbol) AS dependent_genes, collect(DISTINCT pw.reactome_id) AS reactome_pathways
+ORDER BY micronutrient ASC;
+
+// @query 4. Phytochemical NRF2 & Anti-Inflammatory Cytoprotective Axis | Inspect cruciferous, spice, and tea polyphenols modulating KEAP1-NFE2L2, SIRT1, and TNF
+MATCH (f:FoodSource)-[:CONTAINS_NUTRIENT]->(n:Nutrient)-[r:MODULATES_ENZYME {is_drug_nutrient_interaction: false}]->(g:Gene)
+WHERE g.symbol IN ["NFE2L2", "KEAP1", "SIRT1", "TNF", "PPARA", "PPARG"]
+RETURN f.name AS dietary_source, n.name AS compound, n.chebi_id AS chebi_id, g.symbol AS human_gene, r.mechanism AS mechanism
+ORDER BY compound ASC;
+
+// @query 5. One-Carbon Methyl-Cycle Cofactor Convergence | Find all dietary vitamins and methyl-donor nutrients converging on MTHFR, DHFR, and MTR
+MATCH (n:Nutrient)-[r:MODULATES_ENZYME]->(g:Gene)-[:PARTICIPATES_IN]->(pw:Pathway {reactome_id: "R-HSA-196757"})
+RETURN n.name AS nutrient, n.nutrient_category AS category, g.symbol AS enzyme, r.mechanism AS cofactor_role
+ORDER BY nutrient ASC;
